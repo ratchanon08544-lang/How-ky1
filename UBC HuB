@@ -1,0 +1,273 @@
+-- [[ Script: Shadow Ring Arena Ultimate Hub (Fixed Infinite Waypoint TP) สำหรับ Delta ]]
+
+local Players = game:GetService("Players")
+local CoreGui = game:GetService("CoreGui")
+local RunService = game:GetService("RunService")
+local player = Players.LocalPlayer
+
+local savedPosition = nil
+local targetPlayer = nil
+
+-- ลบ UI เก่า (ถ้ามี)
+local oldHub = CoreGui:FindFirstChild("ShadowRingHub")
+if oldHub then oldHub:Destroy() end
+local oldEsp = CoreGui:FindFirstChild("ShadowRingESP")
+if oldEsp then oldEsp:Destroy() end
+local oldWp = workspace:FindFirstChild("SavedWaypointPart")
+if oldWp then oldWp:Destroy() end
+
+-- ==================== 1. ระบบ ESP (แสดงแค่ชื่อบนหัว) ====================
+local espFolder = Instance.new("Folder")
+espFolder.Name = "ShadowRingESP"
+espFolder.Parent = CoreGui
+
+local function createESP(targetPlayer)
+    if targetPlayer == player then return end
+
+    local function setupCharacter(char)
+        local head = char:WaitForChild("Head", 5)
+        local humanoid = char:WaitForChild("Humanoid", 5)
+        if not head or not humanoid then return end
+
+        if head:FindFirstChild("CustomESP") then
+            head.CustomESP:Destroy()
+        end
+
+        local billboard = Instance.new("BillboardGui")
+        billboard.Name = "CustomESP"
+        billboard.Parent = head
+        billboard.Size = UDim2.new(0, 120, 0, 30)
+        billboard.StudsOffset = Vector3.new(0, 2.2, 0)
+        billboard.AlwaysOnTop = true
+
+        local bg = Instance.new("Frame")
+        bg.Parent = billboard
+        bg.Size = UDim2.new(1, 0, 1, 0)
+        bg.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+        bg.BorderSizePixel = 0
+        Instance.new("UICorner", bg).CornerRadius = UDim.new(0, 6)
+
+        local stroke = Instance.new("UIStroke")
+        stroke.Parent = bg
+        stroke.Color = Color3.fromRGB(0, 255, 200)
+        stroke.Thickness = 1.2
+
+        local nameLabel = Instance.new("TextLabel")
+        nameLabel.Parent = bg
+        nameLabel.Size = UDim2.new(1, 0, 1, 0)
+        nameLabel.BackgroundTransparency = 1
+        nameLabel.Font = Enum.Font.GothamBold
+        nameLabel.Text = targetPlayer.Name
+        nameLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+        nameLabel.TextSize = 11
+
+        local connection
+        connection = RunService.RenderStepped:Connect(function()
+            if not char or not char.Parent or not humanoid or humanoid.Health <= 0 then
+                billboard:Destroy()
+                connection:Disconnect()
+                return
+            end
+        end)
+    end
+
+    if targetPlayer.Character then
+        setupCharacter(targetPlayer.Character)
+    end
+    targetPlayer.CharacterAdded:Connect(setupCharacter)
+end
+
+for _, p in ipairs(Players:GetPlayers()) do
+    createESP(p)
+end
+Players.PlayerAdded:Connect(createESP)
+
+
+-- ==================== 2. ระบบบล็อกเรืองแสงสีส้ม (จุดปักหมุดค้างไว้ได้ตลอด) ====================
+local waypointPart = nil
+
+local function updateWaypointVisual()
+    if savedPosition then
+        if not waypointPart then
+            waypointPart = Instance.new("Part")
+            waypointPart.Name = "SavedWaypointPart"
+            waypointPart.Size = Vector3.new(3, 4, 3)
+            waypointPart.Anchored = true
+            waypointPart.CanCollide = false
+            waypointPart.Material = Enum.Material.Neon
+            waypointPart.Color = Color3.fromRGB(255, 120, 0) -- สีส้ม
+            waypointPart.Parent = workspace
+            
+            -- ใส่แสงเรืองแสง
+            local light = Instance.new("PointLight")
+            light.Color = Color3.fromRGB(255, 120, 0)
+            light.Range = 12
+            light.Brightness = 5
+            light.Parent = waypointPart
+        end
+        waypointPart.CFrame = savedPosition + Vector3.new(0, 2, 0)
+        waypointPart.Transparency = 0.3
+    else
+        if waypointPart then
+            waypointPart:Destroy()
+            waypointPart = nil
+        end
+    end
+end
+
+
+-- ==================== 3. ระบบควบคุมหลัก (UI เมนูลอย) ====================
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "ShadowRingHub"
+screenGui.Parent = CoreGui
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Parent = screenGui
+mainFrame.Size = UDim2.new(0, 230, 0, 210)
+mainFrame.Position = UDim2.new(0, 40, 0, 120)
+mainFrame.BackgroundColor3 = Color3.fromRGB(12, 12, 16)
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true
+mainFrame.Draggable = true
+
+Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 12)
+local uiStroke = Instance.new("UIStroke", mainFrame)
+uiStroke.Color = Color3.fromRGB(0, 255, 200)
+uiStroke.Thickness = 1.5
+
+local title = Instance.new("TextLabel")
+title.Parent = mainFrame
+title.Size = UDim2.new(1, 0, 0, 30)
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.GothamBold
+title.Text = "⚡ RING 1v1 SYSTEM"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.TextSize = 10
+
+local targetLabel = Instance.new("TextButton")
+targetLabel.Parent = mainFrame
+targetLabel.Size = UDim2.new(0, 200, 0, 32)
+targetLabel.Position = UDim2.new(0, 15, 0, 35)
+targetLabel.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
+targetLabel.Text = "สถานะ: รอขึ้นบนสังเวียน..."
+targetLabel.TextColor3 = Color3.fromRGB(0, 255, 200)
+targetLabel.Font = Enum.Font.GothamBold
+targetLabel.TextSize = 10
+targetLabel.Active = false
+Instance.new("UICorner", targetLabel).CornerRadius = UDim.new(0, 6)
+
+RunService.RenderStepped:Connect(function()
+    local myChar = player.Character
+    if not myChar or not myChar:FindFirstChild("HumanoidRootPart") then 
+        targetPlayer = nil
+        targetLabel.Text = "สถานะ: ตัวละครไม่พร้อม"
+        return 
+    end
+    
+    local myPos = myChar.HumanoidRootPart.Position
+    local found = nil
+    
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= player and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+            local otherPos = p.Character.HumanoidRootPart.Position
+            local horizontalDist = (Vector3.new(myPos.X, 0, myPos.Z) - Vector3.new(otherPos.X, 0, otherPos.Z)).Magnitude
+            local heightDiff = math.abs(myPos.Y - otherPos.Y)
+            
+            if horizontalDist <= 25 and heightDiff <= 6 then
+                found = p
+                break
+            end
+        end
+    end
+    
+    targetPlayer = found
+    if targetPlayer then
+        targetLabel.Text = "🎯 คู่ชกบนเวที: " .. targetPlayer.Name
+    else
+        targetLabel.Text = "🥊 ยังไม่ได้ขึ้นเวทีด้วยกัน"
+    end
+    
+    updateWaypointVisual()
+end)
+
+local function teleportToTargetBehind()
+    if targetPlayer and targetPlayer.Character then
+        local targetRoot = targetPlayer.Character:FindFirstChild("HumanoidRootPart")
+        local myChar = player.Character
+        if targetRoot and myChar and myChar:FindFirstChild("HumanoidRootPart") then
+            myChar.HumanoidRootPart.CFrame = targetRoot.CFrame + (targetRoot.CFrame.LookVector * -3) + Vector3.new(0, 0, 0)
+        end
+    end
+end
+
+local tpPlayerBtn = Instance.new("TextButton")
+tpPlayerBtn.Parent = mainFrame
+tpPlayerBtn.Size = UDim2.new(0, 200, 0, 35)
+tpPlayerBtn.Position = UDim2.new(0, 15, 0, 75)
+tpPlayerBtn.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
+tpPlayerBtn.Text = "⚡ วาร์ปไปข้างหลังคู่ชก"
+tpPlayerBtn.TextColor3 = Color3.fromRGB(255, 150, 255)
+tpPlayerBtn.Font = Enum.Font.GothamBold
+tpPlayerBtn.TextSize = 11
+Instance.new("UICorner", tpPlayerBtn).CornerRadius = UDim.new(0, 6)
+tpPlayerBtn.MouseButton1Click:Connect(teleportToTargetBehind)
+
+local function saveCurrentPosition()
+    local char = player.Character
+    if char and char:FindFirstChild("HumanoidRootPart") then
+        savedPosition = char.HumanoidRootPart.CFrame
+        return true
+    end
+    return false
+end
+
+local function teleportBack()
+    local char = player.Character
+    if char and char:FindFirstChild("HumanoidRootPart") and savedPosition then
+        char.HumanoidRootPart.CFrame = savedPosition
+    end
+end
+
+-- ปุ่มปักหมุด (เซฟจุดและสร้างบล็อกสีส้ม)
+local saveBtn = Instance.new("TextButton")
+saveBtn.Parent = mainFrame
+saveBtn.Size = UDim2.new(0, 200, 0, 35)
+saveBtn.Position = UDim2.new(0, 15, 0, 115)
+saveBtn.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
+saveBtn.Text = "📍 ปักหมุดจุดปัจจุบัน"
+saveBtn.TextColor3 = Color3.fromRGB(255, 220, 50)
+saveBtn.Font = Enum.Font.GothamBold
+saveBtn.TextSize = 11
+Instance.new("UICorner", saveBtn).CornerRadius = UDim.new(0, 6)
+saveBtn.MouseButton1Click:Connect(function()
+    if saveCurrentPosition() then
+        saveBtn.Text = "📍 ปักหมุดแล้ว (สำเร็จ)"
+        task.wait(1.5)
+        saveBtn.Text = "📍 ปักหมุดจุดปัจจุบัน"
+    end
+end)
+
+-- ปุ่มวาร์ปกลับจุดเดิม (กดซ้ำได้เรื่อยๆ บล็อกสีส้มจะไม่หายไปจนกว่าจะกดปักหมุดใหม่)
+local backBtn = Instance.new("TextButton")
+backBtn.Parent = mainFrame
+backBtn.Size = UDim2.new(0, 200, 0, 35)
+backBtn.Position = UDim2.new(0, 15, 0, 155)
+backBtn.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
+backBtn.Text = "🔙 วาร์ปกลับจุดที่ปักหมุด"
+backBtn.TextColor3 = Color3.fromRGB(50, 255, 150)
+backBtn.Font = Enum.Font.GothamBold
+backBtn.TextSize = 11
+Instance.new("UICorner", backBtn).CornerRadius = UDim.new(0, 6)
+backBtn.MouseButton1Click:Connect(function()
+    teleportBack() -- วาร์ปกลับจุดเดิม แต่บล็อกสีส้มยังอยู่เหมือนเดิม วาร์ปซ้ำได้เรื่อยๆ
+end)
+
+local credit = Instance.new("TextLabel")
+credit.Parent = mainFrame
+credit.Size = UDim2.new(1, 0, 0, 15)
+credit.Position = UDim2.new(0, 0, 0, 192)
+credit.BackgroundTransparency = 1
+credit.Font = Enum.Font.Gotham
+credit.Text = "Delta Ready - Infinite Waypoint TP"
+credit.TextColor3 = Color3.fromRGB(100, 110, 120)
+credit.TextSize = 8
